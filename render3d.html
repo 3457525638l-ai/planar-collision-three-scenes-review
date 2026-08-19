@@ -1,0 +1,22 @@
+<!doctype html><meta charset="utf-8"><script src="three.min.js"></script><canvas id="view" width="512" height="512"></canvas><script>
+const canvas=document.querySelector('#view');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,preserveDrawingBuffer:true});renderer.setSize(512,512,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(38,1,.1,100);scene.background=new THREE.Color(0x101923);camera.position.set(8.2,6.7,9.4);camera.lookAt(0,0.65,0);
+scene.add(new THREE.HemisphereLight(0xdceeff,0x273244,.9));const sun=new THREE.DirectionalLight(0xffffff,1.65);sun.position.set(-3,9,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.BoxGeometry(12,.18,8),new THREE.MeshStandardMaterial({color:0x35465a,roughness:.72}));ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
+const blue=new THREE.MeshStandardMaterial({color:0x3b94ff,roughness:.28,metalness:.16}),orange=new THREE.MeshStandardMaterial({color:0xffa53a,roughness:.32,metalness:.08}),gray=new THREE.MeshStandardMaterial({color:0x66778c,roughness:.65}),white=new THREE.MeshBasicMaterial({color:0xffffff}),red=new THREE.MeshBasicMaterial({color:0xff2045});
+function mesh(g,m){const o=new THREE.Mesh(g,m);o.castShadow=o.receiveShadow=true;return o}function markTarget(o){o.traverse(x=>{if(x.isMesh){x.userData.material=x.material;x.userData.target=true}});return o}
+const roots=[];
+// 0: off-centre block and cylindrical puck, with visible radial marker.
+{const g=new THREE.Group(),block=mesh(new THREE.BoxGeometry(1.7,.72,1.15),blue),puck=new THREE.Group();const body=mesh(new THREE.CylinderGeometry(.72,.72,.48,48),orange);puck.add(body);const stripe=mesh(new THREE.BoxGeometry(.82,.055,.09),new THREE.MeshBasicMaterial({color:0xeaf3ff}));stripe.position.set(.34,.267,0);puck.add(stripe);markTarget(puck);g.add(block,puck);scene.add(g);roots.push({g,block,target:puck})}
+// 1: pre-spinning bar and solid wall.
+{const g=new THREE.Group(),bar=markTarget(mesh(new THREE.BoxGeometry(2.25,.58,.78),orange)),wall=mesh(new THREE.BoxGeometry(.38,3.1,4.7),gray);wall.position.set(2.85,1.45,0);g.add(bar,wall);scene.add(g);roots.push({g,target:bar,wall})}
+// 2: slider and hinged door with pivot pin.
+{const g=new THREE.Group(),slider=mesh(new THREE.BoxGeometry(1.55,.62,1.05),blue),pivot=new THREE.Group(),door=markTarget(mesh(new THREE.BoxGeometry(.22,2.45,2.55),orange)),pin=mesh(new THREE.CylinderGeometry(.16,.16,2.9,24),gray);door.position.z=-1.18;pin.position.set(0,1.2,0);pivot.add(door,pin);g.add(slider,pivot);scene.add(g);roots.push({g,slider,pivot,target:door})}
+roots.forEach((r,i)=>{r.g.visible=i===0});
+scene.traverse(o=>{if(o.isMesh&&!o.userData.material)o.userData.material=o.material});
+function ease(x){x=Math.max(0,Math.min(1,x));return 1-(1-x)*(1-x)}
+function pose(i,branch,f){const cf=branch==='counterfactual',pre=Math.min(f/43,1),post=ease((f-43)/58),r=roots[i];if(i===0){const blockX=f<=43?-3.55+2.838*pre:-.712-.45*post;r.block.position.set(blockX,.36,.48);r.target.position.set(.85+1.85*post,.24,-.2-.5*post);r.target.rotation.y=cf?0:-4.2*post}else if(i===1){const contactX=1.470,x=f<=43?-3.5+(contactX+3.5)*pre:contactX-3.65*post;r.target.position.set(x,.42,-.5+.75*(f<=43?pre:pre+post));r.target.rotation.y=2.75*Math.min(f/43,1)+(f>43?(cf?2.75:-4.6)*post:0)}else{const sliderX=f<=43?-3.8+3.95*pre:(cf?.15:.15-1.3*post);r.slider.position.set(sliderX,.4,-1.65);r.pivot.position.set(1.05,0,1.05);r.pivot.rotation.y=cf?0:-1.18*post}}
+function applyMode(i,kind,active){scene.background.set(kind==='mask'?0x000000:0x101923);ground.visible=kind!=='mask';roots.forEach((r,j)=>r.g.visible=j===i);scene.traverse(o=>{if(!o.isMesh)return;if(kind==='mask'){o.visible=active&&!!o.userData.target;o.material=white}else{o.visible=true;o.material=o.userData.material||o.material;if(kind==='overlay'&&active&&o.userData.target)o.material=red}})}
+window.renderFrame=(i,branch,kind,f)=>{pose(i,branch,f);applyMode(i,kind,f>43);renderer.render(scene,camera);return canvas.toDataURL('image/png')};window.ready=true;
+</script>
